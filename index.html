@@ -268,8 +268,28 @@ const CONFIG = {
     }
     return out;
   }
+  // Auto-refresh (User, 5 Dec): the hours reload every 2 min while the tab is visible, and when the tab is shown again
+  // (at most once a minute). Never while a form sheet is open. Silent: keeps the chosen day and the scroll position;
+  // drops the chosen hour if it is no longer free. Gentle on purpose: every visitor shares the same read-only token
+  // (Airtable allows 5 requests per second per base).
+  let lastLoad = 0, refreshing = false;
+  async function refreshSilent() {
+    if (DEMO || refreshing || S.loading || S.sheet || document.hidden) return;
+    refreshing = true;
+    try {
+      const all = await loadLive(), now = Date.now(), max = now + (CONFIG.DAYS_AHEAD + 1) * 86400000;
+      S.records = all.filter(r => r.start.getTime() > now && r.start.getTime() < max).sort((a, b) => a.start - b.start);
+      S.error = null; lastLoad = now;
+      if (S.slot && !S.records.some(r => r.label === S.slot.label && r.available)) S.slot = null;
+      if (!S.day) S.day = firstFree();
+      if (!S.sheet) { const y = window.scrollY; render(); window.scrollTo(0, y); }
+    } catch (e) { /* keep showing the last hours; try again next time */ }
+    refreshing = false;
+  }
+  setInterval(refreshSilent, 120000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && Date.now() - lastLoad > 60000) refreshSilent(); });
   async function load() {
-    S.loading = true; S.error = null; render();
+    S.loading = true; S.error = null; render(); lastLoad = Date.now();
     try {
       const all = DEMO ? demoRecords() : await loadLive();
       const now = Date.now(), max = now + (CONFIG.DAYS_AHEAD + 1) * 86400000;
