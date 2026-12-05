@@ -82,7 +82,10 @@ const CONFIG = {
   // Mis citas tab: synced table "Website my bookings - do not delete" in the public base (Status = Booked only, no names).
   // Read with the same TOKEN, filtered by the student's Web Key (k in the personal link).
   MINE_TABLE: "tblwMYJ3adiynOcDT",
-  MINE_FIELDS: { label: "Reservation", start: "Slot Start", id: "Record ID", machine: "Machine", key: "Student Web Key" },
+  MINE_FIELDS: { label: "Reservation", start: "Slot Start", id: "Record ID", machine: "Machine", key: "Student Web Key",
+                 // 5 Dec: the student's own limits and this week's hours (rollups of Students in Dual Machine). Read without a
+                 // fields[] filter, so the page still works if the sync hasn't brought them across yet (then WEEK_LIMIT / DAY_LIMIT below).
+                 week: "Student Week Limit", day: "Student Day Limit", hours: "Student Hours This Week" },
   // Reglamento y uso: Canva design, public view link (replaced reglamento.pdf on 2026-11-11). It includes the tutorial videos.
   // RULES_EMBED = the same view link + "?embed". Shown beside the calendar, on the Crear cuenta step and in the Tutoriales tab.
   RULES_DOC:   "https://www.canva.com/design/DAHX5coTtIU/1INMaFalZ_daYhBgP78MKg/view",
@@ -119,7 +122,7 @@ const CONFIG = {
 
   MACHINES: [ { id: "Fusion Edge 60W", short: "Fusion Edge", w: "60 W" }, { id: "Helix 50W", short: "Helix", w: "50 W" } ],
   DAYS_AHEAD: 30,
-  // Same numbers as Students.Week Limit / Day Limit in Airtable. Used only for the "hours left" box in Mis citas.
+  // Fallback for the "hours left" box in Mis citas, only when the student's own limits are not in the synced table.
   WEEK_LIMIT: 3,
   DAY_LIMIT: 2,
   TZ: "Europe/Madrid",
@@ -289,7 +292,6 @@ const CONFIG = {
     const F = CONFIG.MINE_FIELDS, out = []; let offset = "";
     for (let guard = 0; guard < 10; guard++) {
       const q = new URLSearchParams({ pageSize: "100", filterByFormula: "FIND('" + user.k + "', {" + F.key + "} & '')" });
-      [F.label, F.start, F.id, F.machine, F.key].forEach(f => q.append("fields[]", f));
       if (offset) q.set("offset", offset);
       const r = await fetch("https://api.airtable.com/v0/" + enc(CONFIG.PUBLIC_BASE_ID) + "/" + enc(CONFIG.MINE_TABLE) + "?" + q, { headers: { Authorization: "Bearer " + CONFIG.TOKEN } });
       if (!r.ok) throw new Error("HTTP " + r.status);
@@ -297,7 +299,8 @@ const CONFIG = {
       for (const rec of j.records || []) {
         const f = rec.fields || {}, sv = norm(f[F.start]), start = sv ? new Date(sv) : null;
         if (!start || isNaN(start) || norm(f[F.key]) !== user.k) continue;   // exact match only
-        out.push({ label: norm(f[F.label]), start, id: norm(f[F.id]), machine: norm(f[F.machine]) });
+        const num = v => { const n = parseFloat(norm(v)); return isFinite(n) ? n : null; };
+        out.push({ label: norm(f[F.label]), start, id: norm(f[F.id]), machine: norm(f[F.machine]), week: num(f[F.week]), day: num(f[F.day]), hours: num(f[F.hours]) });
       }
       if (!j.offset) break; offset = j.offset;
     }
@@ -309,6 +312,9 @@ const CONFIG = {
     try {
       const all = DEMO ? demoMine() : await loadMineLive(), now = Date.now();
       S.mineAll = all.filter(r => /^rec/.test(r.id));   // also this week's finished hours (for the hours-left box)
+      // own limits + this week's hours: from any of the student's rows (they all hold the same student values)
+      const withLim = S.mineAll.filter(r => r.week != null);
+      S.lim = withLim.length ? { week: withLim[0].week, day: withLim[0].day, hours: withLim[0].hours } : null;
       S.mine =all.filter(r => r.start.getTime() + 3600000 > now && /^rec/.test(r.id)).sort((a, b) => a.start - b.start);   // not finished yet
     } catch (e) { S.mineErr = String(e.message || e); S.mine = null; }
     S.mineLoading = false; render();
@@ -491,6 +497,9 @@ const CONFIG = {
   const FWEEK = { es: new Intl.DateTimeFormat("es-ES", { timeZone: "UTC", day: "numeric", month: "short" }),
                    en: new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", day: "numeric", month: "short" }) };
   const keyOf = d => d.toISOString().slice(0, 10);
+  const weekLim = () => S.lim && S.lim.week != null ? S.lim.week : CONFIG.WEEK_LIMIT;
+  const dayLim = () => S.lim && S.lim.day != null ? S.lim.day : CONFIG.DAY_LIMIT;
+  const noLimit = () => weekLim() >= 999;   // Técnico / staff: 999 in Airtable
   function hoursLeft() {
     const today = noonUTC(mad(new Date()).key), last = rangeKeys().to;
     let mon = new Date(today.getTime() - ((today.getUTCDay() + 6) % 7) * 86400000);
@@ -499,22 +508,27 @@ const CONFIG = {
     while (keyOf(mon) <= last && weeks.length < 8) {
       const fri = new Date(mon.getTime() + 4 * 86400000); let n = 0;
       for (let i = 0; i < 7; i++) n += used[keyOf(new Date(mon.getTime() + i * 86400000))] || 0;
-      weeks.push({ from: mon, to: fri, used: n, left: Math.max(0, CONFIG.WEEK_LIMIT - n), now: weeks.length === 0 });
+      if (weeks.length === 0 && S.lim && S.lim.hours != null) n = S.lim.hours;
+      weeks.push({ from: mon, to: fri, used: n, left: Math.max(0, weekLim() - n), now: weeks.length === 0 });
       mon = new Date(mon.getTime() + 7 * 86400000);
     }
     return weeks;
   }
   function hoursBox() {
+    if (noLimit()) return `<section class="hbox" aria-label="${L("Horas que te quedan", "Hours you have left")}">
+      <h2>⏱️ ${L("Horas que te quedan", "Hours you have left")}</h2>
+      <p>${L("Tu cuenta no tiene límite de horas.", "Your account has no hour limit.")}</p></section>`;
+    const W = weekLim(), D = dayLim();
     const rows = hoursLeft().map(w => {
       const range = FWEEK[S.lang].format(w.from) + " – " + FWEEK[S.lang].format(w.to);
       return `<li class="${w.left ? "" : "full"}"><span class="wk">${w.now ? `<b>${L("Esta semana", "This week")}</b>` : L("Semana", "Week")} <span>${esc(range)}</span></span>
-        <span class="hl"><b>${w.left}</b> ${L(w.left === 1 ? "hora libre" : "horas libres", w.left === 1 ? "hour left" : "hours left")} <small>${L("de", "of")} ${CONFIG.WEEK_LIMIT}</small></span></li>`;
+        <span class="hl"><b>${w.left}</b> ${L(w.left === 1 ? "hora libre" : "horas libres", w.left === 1 ? "hour left" : "hours left")} <small>${L("de", "of")} ${W}</small></span></li>`;
     }).join("");
     return `<section class="hbox" aria-label="${L("Horas que te quedan", "Hours you have left")}">
       <h2>⏱️ ${L("Horas que te quedan", "Hours you have left")}</h2>
       <ul>${rows}</ul>
-      <p>${L(`Máximo ${CONFIG.WEEK_LIMIT} h por semana (lunes a viernes) y ${CONFIG.DAY_LIMIT} h por día, sumando las dos máquinas. Cuentan las citas confirmadas, también las que ya hiciste esta semana. Una cita sin confirmar no cuenta hasta que la confirmes.`,
-              `Maximum ${CONFIG.WEEK_LIMIT} h per week (Monday to Friday) and ${CONFIG.DAY_LIMIT} h per day, both machines together. Confirmed bookings count, including the ones you already did this week. A booking you haven't confirmed doesn't count until you confirm it.`)}</p>
+      <p>${L(`Máximo ${W} h por semana (lunes a viernes) y ${D} h por día, sumando las dos máquinas. Cuentan las citas confirmadas, también las que ya hiciste esta semana. Una cita sin confirmar no cuenta hasta que la confirmes.`,
+              `Maximum ${W} h per week (Monday to Friday) and ${D} h per day, both machines together. Confirmed bookings count, including the ones you already did this week. A booking you haven't confirmed doesn't count until you confirm it.`)}</p>
     </section>`;
   }
   function bkCard(r, i) {
