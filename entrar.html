@@ -23,6 +23,7 @@
 const CONFIG = {
   HOME: "index.html",
   FORGOT_URL: "https://airtable.com/appeQ6gkuiJAq7wiT/pagfix2aQ1lqOqEp9/form",
+  RESEND_URL: "https://airtable.com/appeQ6gkuiJAq7wiT/pagKa3rLziTYORjAe/form",   // Reenviar confirmación (12 Dec 2026): new confirmation email for unconfirmed accounts
   CREATE_PAGE: "index.html#crear-cuenta",     // Crear cuenta lives on Inicio (since 2026-11-12)
   EMAIL_RE: /^[^@\s]+@(alumnos\.)?uchceu\.es$/,
   // TEMPORARY (testing, 2026-11-13): hashes of the 2 Gmail test addresses allowed in Students."Domain OK".
@@ -39,7 +40,7 @@ const CONFIG = {
                   set(k,v,remember){ try { sessionStorage.setItem(k,v); if (remember) localStorage.setItem(k,v); else localStorage.removeItem(k); } catch(e){} },
                   clear(k){ try { sessionStorage.removeItem(k); localStorage.removeItem(k); } catch(e){} } };
   let user = null; try { const s = JSON.parse(store.get("eset_user") || "null"); if (s && s.e && s.p) user = s; } catch(e) {}
-  const S = { lang: "es", err: "", email: "" };
+  const S = { lang: "es", err: "", email: "", step: "ask" }; // step "ask" (User 12 Dec): first ask whether they already have an account, so nobody saves details without one
   try { const l = localStorage.getItem("eset_lang"); S.lang = (l === "es" || l === "en") ? l : (/^en(-|$)/i.test(navigator.language || "") ? "en" : "es"); } catch(e) {}
   const L = (es, en) => S.lang === "en" ? en : es;
 
@@ -59,8 +60,20 @@ const CONFIG = {
       <p class="note">${L("Comprueba que el email de arriba es el de tu cuenta: si tiene un error, las reservas se rechazan y el aviso no te llega. Si el PIN no es correcto, la reserva se rechaza y te llega un correo. En los dos casos, borra tus datos y guárdalos otra vez.", "Check that the email above is your account's: if it has a typo, bookings are rejected and the notice never reaches you. If the PIN is wrong, the booking is rejected and you get an email. Either way, remove your details and save them again.")}</p>
     </div>`;
   }
+  // "Do you already have an account?" step (User 12 Dec: a student saved details here without ever creating an account or a PIN)
+  function vAsk() {
+    return top() + `<div class="scr">
+      <div class="hero"><div class="stripe" aria-hidden="true"></div>
+        <h1>${L("¿Ya tienes cuenta?", "Do you already have an account?")}</h1>
+        <p>${L("Aquí solo se guardan el email y el PIN de una cuenta que <strong>ya existe</strong>. Guardarlos <strong>no crea</strong> una cuenta.", "This page only saves the email and PIN of an account that <strong>already exists</strong>. Saving them <strong>does not create</strong> an account.")}</p></div>
+      <a class="cta" href="${CONFIG.CREATE_PAGE}" style="text-decoration:none;text-align:center">👤 ${L("No, crear mi cuenta primero", "No, create my account first")}<small>${L("Primera vez: lee el reglamento y crea tu cuenta", "First time: read the rules and create your account")}</small></a>
+      <button class="btn2" type="button" id="haveYes" style="text-align:center;border:2px solid var(--ink)">${L("Sí, ya tengo cuenta y PIN", "Yes, I have an account and a PIN")}</button>
+      <p class="note">${L("¿Creaste la cuenta pero no la confirmaste? Sin confirmar no puedes reservar.", "Created the account but didn\u2019t confirm it? You can\u2019t book until it is confirmed.")} <a href="${esc(CONFIG.RESEND_URL)}" target="_blank" rel="noopener">${L("Reenviar el correo de confirmación", "Resend the confirmation email")}</a></p>
+    </div>`;
+  }
   function vForm() {
     return top() + `<form class="scr" id="f" novalidate>
+      <p class="note" style="margin-top:0">🔑 ${L("Escribe el email y el PIN de tu cuenta (los que pusiste al crearla).", "Type your account\u2019s email and PIN (the ones you chose when you created it).")}</p>
       <label class="fld"><span>Email</span><input id="e" type="email" autocomplete="email" inputmode="email" placeholder="nombre@alumnos.uchceu.es" value="${esc(S.email)}"></label>
       <label class="fld"><span>${L("Repite el email", "Repeat your email")}</span><input id="e2" type="email" autocomplete="off" inputmode="email" placeholder="nombre@alumnos.uchceu.es" value="${esc(S.email2 || "")}"></label>
       <label class="fld"><span>PIN</span><input id="p" type="password" inputmode="numeric" autocomplete="current-password" maxlength="4" pattern="[0-9]{4}" placeholder="••••"></label>
@@ -69,13 +82,14 @@ const CONFIG = {
       <label class="chk" for="r"><input type="checkbox" id="r"><span>${L("<b>Recordarme en este dispositivo.</b> No lo marques en un ordenador del taller.", "<b>Remember me on this device.</b> Don't tick it on a workshop computer.")}</span></label>
       <button class="cta" type="submit">${L("Guardar y reservar", "Save and book")}<small>${L("Después eliges máquina y hora", "Then pick machine and hour")}</small></button>
       <p class="note">${L("Esto no es un inicio de sesión: la página no comprueba tus datos. El PIN se comprueba al enviar la reserva: si no es correcto, te llega un correo. Para cancelar una cita, entra con el enlace «Abrir la web…» de tu correo y usa Mis citas.", "This isn't a login: the page doesn't check your details. Your PIN is checked when you send the booking: if it's wrong, you get an email. To cancel a booking, sign in with the “Open the website…” link in your email and use My bookings.")}</p>
-      <p class="note"><a href="${esc(CONFIG.FORGOT_URL)}" target="_blank" rel="noopener">${L("¿Has olvidado tu PIN?", "Forgot your PIN?")}</a> · <a href="${CONFIG.CREATE_PAGE}">${L("¿No tienes cuenta? Créala en Inicio", "No account? Create it on Home")}</a></p>
+      <p class="note"><a href="${esc(CONFIG.FORGOT_URL)}" target="_blank" rel="noopener">${L("¿Has olvidado tu PIN?", "Forgot your PIN?")}</a> · <a href="${CONFIG.CREATE_PAGE}">${L("¿No tienes cuenta? Créala en Inicio", "No account? Create it on Home")}</a> · <a href="${esc(CONFIG.RESEND_URL)}" target="_blank" rel="noopener">${L("¿No te llegó el correo de confirmación? Reenviarlo", "Didn’t get the confirmation email? Resend it")}</a></p>
     </form>`;
   }
   function render() {
     document.documentElement.lang = S.lang;
     document.title = L("Guardar mis datos - Taller ESET", "Save my details - ESET Workshop");
-    app.innerHTML = user ? vSaved() : vForm();
+    app.innerHTML = user ? vSaved() : S.step === "ask" ? vAsk() : vForm();
+    const hy = $("haveYes"); if (hy) hy.onclick = () => { S.step = "form"; render(); const ee = $("e"); if (ee) ee.focus(); };
     app.querySelectorAll(".lang button").forEach(b => b.onclick = () => { S.lang = b.dataset.l; try { localStorage.setItem("eset_lang", S.lang); } catch(e) {} render(); });
     // Show / hide the PIN without re-rendering (a re-render would clear what was typed).
     const sp = $("sp"); if (sp) sp.onchange = () => { $("p").type = sp.checked ? "text" : "password"; };

@@ -76,6 +76,7 @@ const CONFIG = {
 
   CREATE_URL: "https://airtable.com/appeQ6gkuiJAq7wiT/pagKd1xxwNKHBWMYC/form",
   FORGOT_URL: "https://airtable.com/appeQ6gkuiJAq7wiT/pagfix2aQ1lqOqEp9/form",
+  RESEND_URL: "https://airtable.com/appeQ6gkuiJAq7wiT/pagKa3rLziTYORjAe/form",   // Reenviar confirmación (12 Dec 2026)
   CANCEL_URL: "https://airtable.com/appeQ6gkuiJAq7wiT/pagPvXUS8hYoHCP4J/form",
   HOURS_URL:  "https://airtable.com/appeQ6gkuiJAq7wiT/pagKr3hOks4XqRsmD/form",
   CALENDAR_URL: "https://airtable.com/appeQ6gkuiJAq7wiT/shrvGOhBZWWmbCsk3",
@@ -388,7 +389,7 @@ const CONFIG = {
       <span class="ic" aria-hidden="true">👋</span>
       <h2 id="wT">${L("¿Primera vez en este sitio web?", "First time on this website?")}</h2>
       <button class="cta" id="wYes">${L("Sí, crear una cuenta", "Yes, create an account")}</button>
-      <a class="wno" id="wNo" href="entrar.html">${L("No, ingresar usuario", "No, log in")}</a>
+      <a class="wno" id="wNo" href="entrar.html">${L("No, ya tengo cuenta", "No, I already have an account")}</a>
     </div></div>`;
   // "Una persona" card (24 Nov, User), two moments; the button is the only way to close it:
   //  - every time Solicitar cita is opened (from another screen or a reload): no countdown;
@@ -627,7 +628,7 @@ const CONFIG = {
       const frame = DEMO ? `<div class="scr"><div class="state"><p>${L("<b>Modo demostración.</b> Aquí se abre el formulario Crear cuenta con la casilla del reglamento ya marcada.", "<b>Demo mode.</b> The Crear cuenta form opens here, with the rules box already ticked.")}</p></div></div>` : `<iframe title="Crear cuenta - Create account" src="${esc(embed + "?" + q)}"></iframe>`;
       return `<div class="scrim" id="scrim"></div><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="shT">
         <div class="shead"><div><b id="shT">${L("Crear cuenta", "Create account")}</b><span>${L("Confirma desde tu correo en 1 hora", "Confirm from your email within 1 hour")}</span></div>${closeBtn}</div>
-        ${frame}${foot(CONFIG.CREATE_URL + "?" + q)}</div>`;
+        ${frame}${foot(CONFIG.CREATE_URL + "?" + q)}<div class="sfoot">${L("¿No te llegó el correo de confirmación?", "Didn’t get the confirmation email?")} <a href="${esc(CONFIG.RESEND_URL)}" target="_blank" rel="noopener">${L("Reenviarlo", "Resend it")}</a></div></div>`;
     }
     if (S.sheet === "sug") {
       const open = (CONFIG.SUGGESTIONS || {})[S.lang] || "", embed = open.replace("airtable.com/", "airtable.com/embed/");
