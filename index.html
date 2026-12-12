@@ -77,6 +77,8 @@ const CONFIG = {
   CREATE_URL: "https://airtable.com/appeQ6gkuiJAq7wiT/pagKd1xxwNKHBWMYC/form",
   FORGOT_URL: "https://airtable.com/appeQ6gkuiJAq7wiT/pagfix2aQ1lqOqEp9/form",
   RESEND_URL: "https://airtable.com/appeQ6gkuiJAq7wiT/pagKa3rLziTYORjAe/form",   // Reenviar confirmación (12 Dec 2026)
+  // Welcome popup ✕ (User 12 Dec): false = students must pick "Sí, crear una cuenta" or "No, ya tengo cuenta".
+  WELCOME_CLOSE: false,
   CANCEL_URL: "https://airtable.com/appeQ6gkuiJAq7wiT/pagPvXUS8hYoHCP4J/form",
   HOURS_URL:  "https://airtable.com/appeQ6gkuiJAq7wiT/pagKr3hOks4XqRsmD/form",
   CALENDAR_URL: "https://airtable.com/appeQ6gkuiJAq7wiT/shrvGOhBZWWmbCsk3",
@@ -385,7 +387,7 @@ const CONFIG = {
   const welcomeDone = () => { welcomeClosed = true; };
   const welcomePop = () => `<div class="wpop" id="wPop" role="dialog" aria-modal="true" aria-labelledby="wT"><div class="wbox">
       <div class="wlang">${langSwitch()}</div>
-      <button class="wx" id="wX" aria-label="${L("Cerrar", "Close")}">✕</button>
+      ${CONFIG.WELCOME_CLOSE ? `<button class="wx" id="wX" aria-label="${L("Cerrar", "Close")}">✕</button>` : ""}
       <span class="ic" aria-hidden="true">👋</span>
       <h2 id="wT">${L("¿Primera vez en este sitio web?", "First time on this website?")}</h2>
       <button class="cta" id="wYes">${L("Sí, crear una cuenta", "Yes, create an account")}</button>
@@ -719,7 +721,7 @@ const CONFIG = {
         if (wasBook && S.slot && S.ack) S.sheet = "book"; render(); });
       $("oOk").focus();
     }
-    if ($("wPop")) $("wYes").focus();   // only the 2 buttons and ✕ close it (no click outside, no Esc)
+    if ($("wPop")) $("wYes").focus();   // only the 2 buttons (and ✕ when WELCOME_CLOSE) close it (no click outside, no Esc)
     on("aCreate", () => { S.screen = "gate"; render(); window.scrollTo(0, 0); });
     on("gGo", () => { if (!(S.readDone && S.readTick && (!CONFIG.PRINT3D || S.readTick3d))) return; S.sheet = "create"; render(); });
     const ack = $("ack"); if (ack) ack.onchange = () => { S.ack = ack.checked; try { sessionStorage.setItem("eset_ack", S.ack ? "1" : "0"); } catch(e) {} render(); };
